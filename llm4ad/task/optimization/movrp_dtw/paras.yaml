@@ -1,0 +1,15 @@
+name: BIMOVRPDTWEvaluation
+# Path to the VRPR benchmark CSV files
+data_dir: /home/maimanh/Evolution/vrpr/datasets/100
+# Load all 56 files (set to a small number for quick debug, e.g. 4)
+max_instances: null
+# Optional prefix filter: 'h100r', 'h100c', 'h100rc' or null for all
+file_filter: null
+# SEMO iterations per instance (lower = faster debug, higher = better quality)
+n_semo_iter: 500
+# Max concurrent instances (null = all at once)
+max_parallel_instances: 8
+# HV reference point (both objectives are normalised to [0, 1])
+ref_point: [1.1, 1.1]
+# Timeout per heuristic evaluation in seconds
+timeout_seconds: 600

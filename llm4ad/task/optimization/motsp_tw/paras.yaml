@@ -1,0 +1,6 @@
+name: BIMOTSPTWEvaluation
+timeout_seconds: 120
+n_instance: 8
+problem_size: 25
+max_semo_iterations: 2000
+ref_point: [20, 25]

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+*.egg
+
+# Secrets
+secret.txt
+secret_cluster.txt
+
+# Logs & outputs
+logs/
+logs_motsp_tw/
+logs_movrp_dtw/
+*.log
+*.out
+
+# Misc
+.DS_Store
+.vscode/
+.cursor/
+.idea/
+node_modules/
+package-lock.json
+package.json
+create_slide.js
+figure/
+docs/
+scratch_*.py
+mynote.md
+test_performance.py
+start_ui.py
+run.log
+run_ui.log
+evolution*.log
+evolution*.log.*

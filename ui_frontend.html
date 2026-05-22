@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MPaGE Evolution Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f1115;
+            --panel: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            min-height: 100vh;
+        }
+
+        h1, h2, h3 { margin: 0; }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        button.stop-btn {
+            background: var(--error);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+        
+        button.stop-btn:hover {
+            background: #dc2626;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .status-text {
+            color: var(--muted);
+            font-size: 0.9rem;
+            font-family: monospace;
+        }
+
+        /* Progress Bars */
+        .threads-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .thread-card {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .archive-badge {
+            display: inline-block;
+            margin-top: 0.3rem;
+            font-size: 0.7rem;
+            color: #86efac;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            border-radius: 4px;
+            padding: 0.1rem 0.4rem;
+            letter-spacing: 0.04em;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        
+        .progress-bar.error { background: var(--error); }
+        .progress-bar.done { background: var(--success); }
+
+        /* LLM Text Area */
+        .llm-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            height: 400px;
+            overflow-y: auto;
+            font-family: 'SFMono-Regular', Consolas, monospace;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: #a5b4fc;
+            white-space: pre-wrap;
+        }
+
+        .llm-prompt { color: #fde047; }
+        .llm-response { color: #86efac; }
+        .llm-error { color: #fca5a5; }
+
+        /* Chart */
+        .chart-container {
+            width: 100%;
+            height: 300px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <h1>MPaGE Framework</h1>
+            <p class="status-text" id="global-status">Status: Waiting to start...</p>
+        </div>
+        <div class="button-group">
+            <button id="start-btn" onclick="startEvolution()">▶ Start Evolution</button>
+            <button id="stop-btn" class="stop-btn" onclick="stopEvolution()">⏹ Stop Evolution</button>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <!-- Left Panel: LLM Stream -->
+        <div class="panel">
+            <h2>LLM Generation</h2>
+            <div class="status-text" id="sample-status">Sample 0/0 (Population 0)</div>
+            <div class="llm-box" id="llm-box">Waiting for events...</div>
+        </div>
+
+        <!-- Right Panel: Evaluation & Chart -->
+        <div class="panel">
+            <h2>Evaluation Threads</h2>
+            <div class="threads-grid">
+                <div class="thread-card">
+                    <div class="status-text">Thread 0</div>
+                    <div id="t0-text" class="status-text">0 / 2000</div>
+                    <span id="t0-archive" class="archive-badge">archive: –</span>
+                    <div class="progress-bar-container"><div id="t0-bar" class="progress-bar"></div></div>
+                </div>
+                <div class="thread-card">
+                    <div class="status-text">Thread 1</div>
+                    <div id="t1-text" class="status-text">0 / 2000</div>
+                    <span id="t1-archive" class="archive-badge">archive: –</span>
+                    <div class="progress-bar-container"><div id="t1-bar" class="progress-bar"></div></div>
+                </div>
+                <div class="thread-card">
+                    <div class="status-text">Thread 2</div>
+                    <div id="t2-text" class="status-text">0 / 2000</div>
+                    <span id="t2-archive" class="archive-badge">archive: –</span>
+                    <div class="progress-bar-container"><div id="t2-bar" class="progress-bar"></div></div>
+                </div>
+                <div class="thread-card">
+                    <div class="status-text">Thread 3</div>
+                    <div id="t3-text" class="status-text">0 / 2000</div>
+                    <span id="t3-archive" class="archive-badge">archive: –</span>
+                    <div class="progress-bar-container"><div id="t3-bar" class="progress-bar"></div></div>
+                </div>
+            </div>
+
+            <h2 style="margin-top: 1rem;">Hypervolume (HV)</h2>
+            <div class="chart-container">
+                <canvas id="hvChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chart.js Setup
+        const ctx = document.getElementById('hvChart').getContext('2d');
+        const hvChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Mean Hypervolume', data: [], borderColor: '#3b82f6', tension: 0.3, fill: true, backgroundColor: 'rgba(59, 130, 246, 0.1)' }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: false, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { color: 'rgba(255,255,255,0.05)' } } }, plugins: { legend: { labels: { color: '#e2e8f0' } } } }
+        });
+
+        // WebSocket Setup
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        const llmBox = document.getElementById('llm-box');
+        let sampleCount = 0;
+        let firstEvent = true;
+
+        function clearPlaceholder() {
+            if (firstEvent) {
+                llmBox.innerHTML = '';
+                firstEvent = false;
+            }
+        }
+
+        function appendLog(text, className) {
+            clearPlaceholder();
+            const span = document.createElement('span');
+            span.className = className;
+            span.textContent = text + "\n\n";
+            llmBox.appendChild(span);
+            llmBox.scrollTop = llmBox.scrollHeight;
+        }
+
+        function addSampleSeparator(status) {
+            clearPlaceholder();
+            sampleCount++;
+            const sep = document.createElement('div');
+            sep.style.cssText = [
+                'border-top: 1px solid rgba(255,255,255,0.15)',
+                'margin: 1rem 0 0.5rem',
+                'padding-top: 0.5rem',
+                'color: #93c5fd',
+                'font-size: 0.8rem',
+                'font-weight: 600',
+                'letter-spacing: 0.05em'
+            ].join(';');
+            sep.textContent = `━━━ ${status} ━━━`;
+            llmBox.appendChild(sep);
+            llmBox.scrollTop = llmBox.scrollHeight;
+        }
+
+        function resetThreadBars() {
+            for (let i = 0; i < 4; i++) {
+                const bar = document.getElementById(`t${i}-bar`);
+                const txt = document.getElementById(`t${i}-text`);
+                const arc = document.getElementById(`t${i}-archive`);
+                bar.style.width = '0%';
+                bar.className = 'progress-bar';
+                txt.innerText = 'Starting...';
+                arc.innerText = 'archive: –';
+            }
+        }
+
+        ws.onmessage = function(event) {
+            const msg = JSON.parse(event.data);
+            
+            if (msg.type === "llm_prompt") {
+                addSampleSeparator(msg.data.status);
+                appendLog(`[PROMPT] -> Ask LLM:\n${msg.data.prompt}`, 'llm-prompt');
+                document.getElementById('sample-status').innerText = msg.data.status;
+                resetThreadBars();
+            } 
+            else if (msg.type === "llm_response") {
+                appendLog(`[RESPONSE] <- LLM Replied in ${msg.data.time}s:\n${msg.data.response}`, 'llm-response');
+            }
+            else if (msg.type === "llm_error") {
+                appendLog(`[ERROR] LLM Retry: ${msg.data.error}`, 'llm-error');
+            }
+            else if (msg.type === "semo_progress") {
+                const tId = msg.data.thread_id;
+                const bar = document.getElementById(`t${tId}-bar`);
+                const txt = document.getElementById(`t${tId}-text`);
+                const arc = document.getElementById(`t${tId}-archive`);
+                
+                if (msg.data.archive_size !== undefined) {
+                    arc.innerText = `archive: ${msg.data.archive_size}`;
+                }
+
+                if (msg.data.error) {
+                    bar.className = 'progress-bar error';
+                    txt.innerText = "ERROR!";
+                    bar.style.width = '100%';
+                } else if (msg.data.done) {
+                    bar.className = 'progress-bar done';
+                    txt.innerText = `${msg.data.max_iter} / ${msg.data.max_iter} ✓`;
+                    bar.style.width = '100%';
+                } else {
+                    bar.className = 'progress-bar';
+                    txt.innerText = `${msg.data.iter} / ${msg.data.max_iter}`;
+                    bar.style.width = `${(msg.data.iter / msg.data.max_iter) * 100}%`;
+                }
+            }
+            else if (msg.type === "hv_update") {
+                hvChart.data.labels.push(`Gen ${msg.data.gen}`);
+                hvChart.data.datasets[0].data.push(msg.data.hv);
+                hvChart.update();
+            }
+        };
+
+        async function startEvolution() {
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('start-btn').innerText = 'Evolution Running...';
+            document.getElementById('global-status').innerText = 'Status: Running...';
+            await fetch('/start', { method: 'POST' });
+        }
+
+        async function stopEvolution() {
+            document.getElementById('global-status').innerText = 'Status: Stopping...';
+            await fetch('/stop', { method: 'POST' });
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('start-btn').innerText = '▶ Start Evolution';
+            document.getElementById('global-status').innerText = 'Status: Stopped (Terminated)';
+        }
+    </script>
+</body>
+</html>
